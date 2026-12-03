@@ -1,12 +1,8 @@
-using EventSalesDashboard.Core.Entities;
-using EventSalesDashboard.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Identity;
+using EventSalesDashboard.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddIdentityApiEndpoints<User>()
-    .AddRoles<IdentityRole<Guid>>()
-    .AddEntityFrameworkStores<EventSalesDashboardContext>();
+builder.Services.AddInfrastructure();
 
 builder.Services.AddOpenApi();
 

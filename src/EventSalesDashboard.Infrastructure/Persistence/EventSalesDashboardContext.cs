@@ -8,5 +8,9 @@ namespace EventSalesDashboard.Infrastructure.Persistence;
 public class EventSalesDashboardContext(DbContextOptions<EventSalesDashboardContext> options)
   : IdentityDbContext<User, IdentityRole<Guid>, Guid>(options)
 {
-
+  protected override void OnModelCreating(ModelBuilder builder)
+  {
+    base.OnModelCreating(builder);
+    builder.ApplyConfigurationsFromAssembly(typeof(EventSalesDashboardContext).Assembly);
+  }
 }
