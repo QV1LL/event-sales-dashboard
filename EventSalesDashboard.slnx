@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EventSalesDashboard.Api/EventSalesDashboard.Api.csproj" />
+    <Project Path="src/EventSalesDashboard.Core/EventSalesDashboard.Core.csproj" />
+    <Project Path="src/EventSalesDashboard.Infrastructure/EventSalesDashboard.Infrastructure.csproj" />
+  </Folder>
+</Solution>
