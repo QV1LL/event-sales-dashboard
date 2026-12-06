@@ -1,8 +1,8 @@
 using System.Text;
 using EventSalesDashboard.Core.Entities;
-using EventSalesDashboard.Infrastructure.Identity;
 using EventSalesDashboard.Infrastructure.Options;
 using EventSalesDashboard.Infrastructure.Persistence;
+using EventSalesDashboard.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -27,9 +27,9 @@ public static class DependencyInjection
         .ValidateDataAnnotations()
         .ValidateOnStart();
 
-    services.AddDbContext<EventSalesDashboardContext>((sp, options) =>
+    services.AddDbContext<EventSalesDashboardContext>((serviceProvider, options) =>
         {
-          var dbOptions = sp.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+          var dbOptions = serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
           options.UseNpgsql(dbOptions.ConnectionString);
         });
 
@@ -70,7 +70,7 @@ public static class DependencyInjection
 
     services.AddAuthorization();
 
-    services.AddScoped<IJwtProvider, JwtProvider>();
+    services.AddScoped<ITokenService, TokenService>();
 
     return services;
   }

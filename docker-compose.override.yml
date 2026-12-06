@@ -1,0 +1,41 @@
+name: event-sales-dashboard-local
+
+# Local development override. Compose loads it automatically on top of
+# docker-compose.yml when no -f flag is given:
+#   docker compose --env-file .env.local up
+#
+# Explicit form:
+#   docker compose --env-file .env.local -f docker-compose.yml -f docker-compose.override.yml up
+#
+# Hot reload:
+#   - The API runs `dotnet watch` with hot reload enabled.
+#   - The repository is bind-mounted at /src, so edits on the host are picked up.
+#   - The container runs as your host UID/GID (defaults 1000:1000) so build
+#     output created inside the container stays writable on the host.
+#   - File watching uses polling, which works on Docker bind mounts.
+#   - Override IDs if your host user is not 1000, e.g.:
+#       DOCKER_UID=$(id -u) DOCKER_GID=$(id -g) docker compose --env-file .env.local up
+
+services:
+  postgres:
+    restart: "no"
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+
+  api:
+    build:
+      target: development
+      args:
+        USER_UID: ${DOCKER_UID:-1000}
+        USER_GID: ${DOCKER_GID:-1000}
+    restart: "no"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "1"
+    volumes:
+      - ./:/src
+      - nuget_local_cache:/home/appuser/.nuget/packages
+
+volumes:
+  nuget_local_cache:

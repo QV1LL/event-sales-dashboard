@@ -12,9 +12,6 @@ public class Ticket : BaseEntity
   public Guid OrderId { get; set; }
   public Order Order { get; set; }
 
-  public Guid OwnerId { get; set; }
-  public User Owner { get; set; }
-
   public int Stock { get; set; }
 
   private Ticket() { }
@@ -23,7 +20,6 @@ public class Ticket : BaseEntity
       string ticketCode,
       Event targetEvent,
       Order order,
-      User owner,
       int stock)
   {
     TicketCode = ticketCode;
@@ -31,8 +27,6 @@ public class Ticket : BaseEntity
     TargetEventId = targetEvent.Id;
     Order = order;
     OrderId = order.Id;
-    Owner = owner;
-    OwnerId = owner.Id;
     Stock = stock;
   }
 
@@ -40,14 +34,12 @@ public class Ticket : BaseEntity
         string ticketCode,
         Event targetEvent,
         Order order,
-        User owner,
         int stock)
   {
     var ticket = new Ticket(
         ticketCode,
         targetEvent,
         order,
-        owner,
         stock);
 
     return Result.Ok(ticket);

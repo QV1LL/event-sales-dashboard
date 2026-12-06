@@ -1,0 +1,35 @@
+using EventSalesDashboard.Application.Features.Auth;
+using EventSalesDashboard.Application.Features.Events;
+
+namespace EventSalesDashboard.Api;
+
+public static class Endpoints
+{
+  public static void MapEndpoints(
+      this WebApplication app)
+  {
+    var authGroup = app.MapGroup("/api/auth")
+      .WithTags("Auth")
+      .RequireAuthorization();
+
+    authGroup.MapPost("/register", RegisterEndpoint.HandleAsync)
+      .AllowAnonymous();
+    authGroup.MapPost("/login", LoginEndpoint.HandleAsync)
+      .AllowAnonymous();
+    authGroup.MapPost("/refresh", RefreshEndpoint.HandleAsync)
+      .AllowAnonymous();
+
+    var eventsGroup = app.MapGroup("/api/events")
+      .WithTags("Events")
+      .RequireAuthorization();
+
+    eventsGroup.MapGet("/", GetAllEventsEndpoint.HandleAsync)
+      .AllowAnonymous();
+    eventsGroup.MapGet("/active", GetActiveEventsEndpoint.HandleAsync)
+      .AllowAnonymous();
+    eventsGroup.MapGet("/my", GetUserEventsEndpoint.HandleAsync);
+    eventsGroup.MapGet("/{id:guid}", GetEventByIdEndpoint.HandleAsync)
+      .AllowAnonymous();
+    eventsGroup.MapPost("/", AddEventEndpoint.HandleAsync);
+  }
+}

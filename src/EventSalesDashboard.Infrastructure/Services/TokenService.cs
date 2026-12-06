@@ -3,16 +3,30 @@ using System.Security.Claims;
 using System.Text;
 using EventSalesDashboard.Core.Entities;
 using EventSalesDashboard.Infrastructure.Options;
+using EventSalesDashboard.Infrastructure.Persistence.Entities;
+using FluentResults;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
-namespace EventSalesDashboard.Infrastructure.Identity;
+namespace EventSalesDashboard.Infrastructure.Services;
 
-public class JwtProvider(IOptions<JwtOptions> options) : IJwtProvider
+public class TokenService(IOptions<JwtOptions> options) : ITokenService
 {
   private readonly JwtOptions _jwtOptions = options.Value;
 
-  public string GenerateToken(User user, IList<string> roles)
+  public Result<(RefreshToken RefreshToken, string AccessToken)> GenerateTokensPair(User user)
+  {
+    var refreshTokenResult = RefreshToken.Create(user, TimeSpan.FromDays(_jwtOptions.RefreshTokenExpriresInDays));
+
+    if (refreshTokenResult.IsFailed)
+      return refreshTokenResult.ToResult();
+
+    var accessToken = GenerateToken(user);
+
+    return (refreshTokenResult.Value, accessToken);
+  }
+
+  public string GenerateToken(User user)
   {
     var claims = new List<Claim>
     {
@@ -20,9 +34,6 @@ public class JwtProvider(IOptions<JwtOptions> options) : IJwtProvider
         new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
         new(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString())
     };
-
-    foreach (var role in roles)
-      claims.Add(new Claim(ClaimTypes.Role, role));
 
     var key = new SymmetricSecurityKey(
         Encoding.UTF8.GetBytes(_jwtOptions.Key));

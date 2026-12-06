@@ -17,4 +17,6 @@ public class JwtOptions
 
   [Range(1, 1440)]
   public int ExpiresInMinutes { get; init; }
+  [Range(1, 365)]
+  public int RefreshTokenExpriresInDays { get; init; }
 }

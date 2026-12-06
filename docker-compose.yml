@@ -1,0 +1,56 @@
+name: event-sales-dashboard
+
+# Production stack (base compose file).
+# Usage:
+#   docker compose --env-file .env.production -f docker-compose.yml up -d --build
+#
+# For local development (auto-loads docker-compose.override.yml):
+#   docker compose --env-file .env.local up
+#
+# Required environment variables (set them in .env.production or the shell):
+#   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
+#   JWT_KEY (min 32 chars), JWT_ISSUER, JWT_AUDIENCE
+# Optional:
+#   API_PORT (default 8080), JWT_EXPIRES_IN_MINUTES, JWT_REFRESH_TOKEN_EXPIRES_IN_DAYS
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: final
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+      Database__ConnectionString: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Jwt__Key: ${JWT_KEY:?Set JWT_KEY}
+      Jwt__Issuer: ${JWT_ISSUER:?Set JWT_ISSUER}
+      Jwt__Audience: ${JWT_AUDIENCE:?Set JWT_AUDIENCE}
+      Jwt__ExpiresInMinutes: ${JWT_EXPIRES_IN_MINUTES:-60}
+      Jwt__RefreshTokenExpriresInDays: ${JWT_REFRESH_TOKEN_EXPIRES_IN_DAYS:-7}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_prod_data:

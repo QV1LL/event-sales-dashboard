@@ -6,19 +6,24 @@ namespace EventSalesDashboard.Infrastructure.Persistence.Configurations;
 
 public class EventConfiguration : IEntityTypeConfiguration<Event>
 {
-  public void Configure(EntityTypeBuilder<Event> builder)
-  {
-    builder.HasKey(e => e.Id);
+    public void Configure(EntityTypeBuilder<Event> builder)
+    {
+        builder.HasKey(e => e.Id);
 
-    builder.Property(e => e.Name)
-        .IsRequired()
-        .HasMaxLength(200);
+        builder.Property(e => e.Title)
+            .IsRequired()
+            .HasMaxLength(200);
 
-    builder.Property(e => e.Location)
-        .IsRequired()
-        .HasMaxLength(300);
+        builder.Property(e => e.Location)
+            .IsRequired()
+            .HasMaxLength(300);
 
-    builder.Property(e => e.BeginAt)
-        .IsRequired();
-  }
+        builder.Property(e => e.BeginAt)
+            .IsRequired();
+
+        builder.HasOne(e => e.Owner)
+            .WithMany()
+            .HasForeignKey(e => e.OwnerId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
 }
