@@ -42,8 +42,10 @@ public class EventConfiguration : IEntityTypeConfiguration<Event>
             .OnDelete(DeleteBehavior.Cascade);
 
         var converter = new ValueConverter<List<string>, string>(
-            v => string.Join(";", v),
-            v => string.IsNullOrEmpty(v)
+            v => v == null || v.Count == 0
+                ? string.Empty
+                : string.Join(";", v),
+            v => (string.IsNullOrEmpty(v) || v == "{}")
                 ? new List<string>()
                 : v.Split(';', StringSplitOptions.RemoveEmptyEntries).ToList());
 
