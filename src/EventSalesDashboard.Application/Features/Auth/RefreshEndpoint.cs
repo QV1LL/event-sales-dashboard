@@ -1,7 +1,7 @@
 using EventSalesDashboard.Application.Helpers;
 using EventSalesDashboard.Core.Entities;
 using EventSalesDashboard.Infrastructure.Persistence;
-using EventSalesDashboard.Infrastructure.Services;
+using EventSalesDashboard.Infrastructure.Services.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;

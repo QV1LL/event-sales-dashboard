@@ -31,5 +31,9 @@ public static class Endpoints
     eventsGroup.MapGet("/{id:guid}", GetEventByIdEndpoint.HandleAsync)
       .AllowAnonymous();
     eventsGroup.MapPost("/", AddEventEndpoint.HandleAsync);
+    eventsGroup.MapPatch("/{eventId:guid}/organizers", SetEventOrganizersEndpoint.HandleAsync);
+    eventsGroup.MapPut("/{eventId:guid}/image", UploadEventImageEndpoint.HandleAsync);
+    eventsGroup.MapDelete("/{eventId:guid}/image", DeleteEventImageEndpoint.HandleAsync);
+    eventsGroup.MapPatch("/{eventId:guid}", UpdateEventEndpoint.HandleAsync);
   }
 }

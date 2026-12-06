@@ -8,7 +8,7 @@ using FluentResults;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
-namespace EventSalesDashboard.Infrastructure.Services;
+namespace EventSalesDashboard.Infrastructure.Services.Auth;
 
 public class TokenService(IOptions<JwtOptions> options) : ITokenService
 {

@@ -15,14 +15,16 @@ public static class AddEventEndpoint
       string Description,
       string Category,
       string Location,
-      DateTimeOffset BeginAt);
+      DateTimeOffset BeginAt,
+      DateTimeOffset? EndAt);
   public record Response(
       Guid Id,
       string Title,
       string Description,
       string Category,
       string Location,
-      DateTimeOffset BeginAt);
+      DateTimeOffset BeginAt,
+      DateTimeOffset? EndAt);
 
   public static async Task<IResult> HandleAsync(
       [FromBody] Request request,
@@ -45,6 +47,7 @@ public static class AddEventEndpoint
         category: request.Category,
         location: request.Location,
         beginAt: request.BeginAt,
+        endAt: request.EndAt,
         owner: user);
 
     if (eventResult.IsFailed)
@@ -65,6 +68,7 @@ public static class AddEventEndpoint
           Description: eventEntity.Description,
           Category: eventEntity.Category,
           Location: eventEntity.Location,
-          BeginAt: eventEntity.BeginAt));
+          BeginAt: eventEntity.BeginAt,
+          EndAt: eventEntity.EndAt));
   }
 }

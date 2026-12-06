@@ -1,8 +1,13 @@
 using System.Text;
+using Amazon.Extensions.NETCore.Setup;
+using Amazon.Runtime;
+using Amazon.S3;
 using EventSalesDashboard.Core.Entities;
 using EventSalesDashboard.Infrastructure.Options;
 using EventSalesDashboard.Infrastructure.Persistence;
-using EventSalesDashboard.Infrastructure.Services;
+using EventSalesDashboard.Infrastructure.Services.Auth;
+using EventSalesDashboard.Infrastructure.Services.Image;
+using EventSalesDashboard.Infrastructure.Services.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +29,11 @@ public static class DependencyInjection
 
     services.AddOptions<JwtOptions>()
         .BindConfiguration(JwtOptions.SectionName)
+        .ValidateDataAnnotations()
+        .ValidateOnStart();
+
+    services.AddOptions<S3Options>()
+        .BindConfiguration(S3Options.SectionName)
         .ValidateDataAnnotations()
         .ValidateOnStart();
 
@@ -71,6 +81,21 @@ public static class DependencyInjection
     services.AddAuthorization();
 
     services.AddScoped<ITokenService, TokenService>();
+    services.AddTransient<IBlobStorage, S3BlobStorage>();
+    services.AddSingleton<IImageProcessor, ImageProcessor>();
+    services.AddSingleton<IAmazonS3>(sp =>
+    {
+      var options = sp.GetRequiredService<IOptions<S3Options>>().Value;
+      var credentials = new BasicAWSCredentials(options.AccessKey, options.SecretAccessKey);
+      var config = new AmazonS3Config
+      {
+        ServiceURL = options.Endpoint,
+        AuthenticationRegion = options.Region,
+        ForcePathStyle = true
+      };
+
+      return new AmazonS3Client(credentials, config);
+    });
 
     return services;
   }
