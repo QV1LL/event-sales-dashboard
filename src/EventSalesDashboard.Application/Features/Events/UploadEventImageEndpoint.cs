@@ -3,6 +3,7 @@ using EventSalesDashboard.Application.Features.Events.Dtos;
 using EventSalesDashboard.Application.Helpers;
 using EventSalesDashboard.Core.Entities;
 using EventSalesDashboard.Core.Enums;
+using EventSalesDashboard.Infrastructure.Options;
 using EventSalesDashboard.Infrastructure.Persistence;
 using EventSalesDashboard.Infrastructure.Services.Image;
 using EventSalesDashboard.Infrastructure.Services.Storage;
@@ -10,6 +11,7 @@ using FluentResults;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace EventSalesDashboard.Application.Features.Events;
 
@@ -21,6 +23,7 @@ public static class UploadEventImageEndpoint
   public static async Task<IResult> HandleAsync(
       [FromRoute] Guid eventId,
       IFormFile file,
+      IOptions<S3Options> options,
       ClaimsPrincipal principal,
       EventSalesDashboardContext dbContext,
       IImageProcessor processor,
@@ -98,7 +101,7 @@ public static class UploadEventImageEndpoint
       catch { }
     }
 
-    return Results.Ok(eventEntity.ToResponseDto);
+    return Results.Ok(eventEntity.ToResponseDto(options.Value.Endpoint));
   }
 
   private static Task DeleteBlobsAsync(IBlobStorage storage, string storageId) =>

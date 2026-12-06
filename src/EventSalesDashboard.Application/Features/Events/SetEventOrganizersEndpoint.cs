@@ -1,10 +1,12 @@
 using System.Security.Claims;
 using EventSalesDashboard.Application.Features.Events.Dtos;
 using EventSalesDashboard.Application.Helpers;
+using EventSalesDashboard.Infrastructure.Options;
 using EventSalesDashboard.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace EventSalesDashboard.Application.Features.Events;
 
@@ -14,6 +16,7 @@ public static class SetEventOrganizersEndpoint
   public static async Task<IResult> HandleAsync(
       [FromRoute] Guid eventId,
       [FromBody] Request request,
+      IOptions<S3Options> options,
       ClaimsPrincipal principal,
       EventSalesDashboardContext dbContext,
       CancellationToken cancellationToken)
@@ -45,6 +48,6 @@ public static class SetEventOrganizersEndpoint
 
     await dbContext.SaveChangesAsync(cancellationToken);
 
-    return Results.Ok(eventEntity.ToResponseDto);
+    return Results.Ok(eventEntity.ToResponseDto(options.Value.Endpoint));
   }
 }

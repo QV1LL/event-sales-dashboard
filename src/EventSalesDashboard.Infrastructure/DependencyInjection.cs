@@ -1,5 +1,4 @@
 using System.Text;
-using Amazon.Extensions.NETCore.Setup;
 using Amazon.Runtime;
 using Amazon.S3;
 using EventSalesDashboard.Core.Entities;
