@@ -24,13 +24,8 @@ public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
             .IsRequired();
 
         builder.HasOne(t => t.TargetEvent)
-            .WithMany()
+            .WithMany(e => e.Tickets)
             .HasForeignKey(t => t.TargetEventId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasOne(t => t.Order)
-            .WithMany()
-            .HasForeignKey(t => t.OrderId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

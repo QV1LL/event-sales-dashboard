@@ -1,3 +1,4 @@
+using EventSalesDashboard.Core.Enums;
 using FluentResults;
 
 namespace EventSalesDashboard.Core.Entities;
@@ -8,6 +9,7 @@ public class Order : BaseEntity
   public User Customer { get; private set; }
 
   public DateTimeOffset? PurchasedAt { get; private set; }
+  public OrderStatus Status { get; private set; } = OrderStatus.Reserved;
 
   public IReadOnlyCollection<OrderItem> Items => _items.AsReadOnly();
 

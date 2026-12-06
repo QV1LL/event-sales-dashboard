@@ -6,26 +6,31 @@ namespace EventSalesDashboard.Infrastructure.Persistence.Configurations;
 
 public class OrderConfiguration : IEntityTypeConfiguration<Order>
 {
-  public void Configure(EntityTypeBuilder<Order> builder)
-  {
-    builder.HasKey(o => o.Id);
+    public void Configure(EntityTypeBuilder<Order> builder)
+    {
+        builder.HasKey(o => o.Id);
 
-    builder.Property(o => o.PurchasedAt);
+        builder.Property(o => o.PurchasedAt);
 
-    builder.Property(o => o.CreatedAt)
-        .IsRequired();
+        builder.Property(o => o.CreatedAt)
+            .IsRequired();
 
-    builder.HasOne(o => o.Customer)
-        .WithMany()
-        .HasForeignKey(o => o.CustomerId)
-        .OnDelete(DeleteBehavior.Restrict);
+        builder.Property(o => o.Status)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(32);
 
-    builder.HasMany(o => o.Items)
-        .WithOne(i => i.Order)
-        .HasForeignKey(i => i.OrderId)
-        .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(o => o.Customer)
+            .WithMany()
+            .HasForeignKey(o => o.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict);
 
-    builder.Navigation(o => o.Items)
-        .UsePropertyAccessMode(PropertyAccessMode.Field);
-  }
+        builder.HasMany(o => o.Items)
+            .WithOne(i => i.Order)
+            .HasForeignKey(i => i.OrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Navigation(o => o.Items)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
 }

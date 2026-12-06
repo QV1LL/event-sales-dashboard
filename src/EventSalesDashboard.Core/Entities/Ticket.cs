@@ -4,42 +4,39 @@ namespace EventSalesDashboard.Core.Entities;
 
 public class Ticket : BaseEntity
 {
-  public string TicketCode { get; set; }
+  public decimal Price { get; private set; }
+  public string TicketCode { get; private set; }
 
-  public Guid TargetEventId { get; set; }
-  public Event TargetEvent { get; set; }
+  public Guid TargetEventId { get; private set; }
+  public Event TargetEvent { get; private set; }
 
-  public Guid OrderId { get; set; }
-  public Order Order { get; set; }
-
-  public int Stock { get; set; }
+  public int Stock { get; private set; }
 
   private Ticket() { }
 
   private Ticket(
+      decimal price,
       string ticketCode,
       Event targetEvent,
-      Order order,
       int stock)
   {
+    Price = price;
     TicketCode = ticketCode;
     TargetEvent = targetEvent;
     TargetEventId = targetEvent.Id;
-    Order = order;
-    OrderId = order.Id;
     Stock = stock;
   }
 
   public static Result<Ticket> Create(
+        decimal price,
         string ticketCode,
         Event targetEvent,
-        Order order,
         int stock)
   {
     var ticket = new Ticket(
+        price,
         ticketCode,
         targetEvent,
-        order,
         stock);
 
     return Result.Ok(ticket);

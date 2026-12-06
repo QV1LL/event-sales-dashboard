@@ -25,5 +25,10 @@ public class EventConfiguration : IEntityTypeConfiguration<Event>
             .WithMany()
             .HasForeignKey(e => e.OwnerId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(e => e.Tickets)
+            .WithOne(t => t.TargetEvent)
+            .HasForeignKey(t => t.TargetEventId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

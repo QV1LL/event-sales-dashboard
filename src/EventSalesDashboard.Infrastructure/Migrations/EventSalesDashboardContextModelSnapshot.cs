@@ -91,6 +91,11 @@ namespace EventSalesDashboard.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("PurchasedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -146,8 +151,8 @@ namespace EventSalesDashboard.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("OrderId")
-                        .HasColumnType("uuid");
+                    b.Property<decimal>("Price")
+                        .HasColumnType("numeric");
 
                     b.Property<int>("Stock")
                         .HasColumnType("integer");
@@ -164,8 +169,6 @@ namespace EventSalesDashboard.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("OrderId");
 
                     b.HasIndex("TargetEventId");
 
@@ -452,19 +455,11 @@ namespace EventSalesDashboard.Infrastructure.Migrations
 
             modelBuilder.Entity("EventSalesDashboard.Core.Entities.Ticket", b =>
                 {
-                    b.HasOne("EventSalesDashboard.Core.Entities.Order", "Order")
-                        .WithMany()
-                        .HasForeignKey("OrderId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("EventSalesDashboard.Core.Entities.Event", "TargetEvent")
-                        .WithMany()
+                        .WithMany("Tickets")
                         .HasForeignKey("TargetEventId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.Navigation("Order");
 
                     b.Navigation("TargetEvent");
                 });
@@ -529,6 +524,11 @@ namespace EventSalesDashboard.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("EventSalesDashboard.Core.Entities.Event", b =>
+                {
+                    b.Navigation("Tickets");
                 });
 
             modelBuilder.Entity("EventSalesDashboard.Core.Entities.Order", b =>

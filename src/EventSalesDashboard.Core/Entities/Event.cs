@@ -16,6 +16,7 @@ public class Event : BaseEntity
   public User Owner { get; set; }
 
   public List<string> Organizers { get; private set; } = [];
+  public List<Ticket> Tickets { get; private set; } = [];
 
   private Event() { }
 
@@ -33,6 +34,7 @@ public class Event : BaseEntity
     Category = category;
     BeginAt = beginAt;
     Owner = owner;
+    OwnerId = owner.Id;
   }
 
   public static Result<Event> Create(
