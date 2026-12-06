@@ -39,7 +39,7 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      ASPNETCORE_URLS: http://0.0.0.0:8080
+      ASPNETCORE_URLS: http://0.0.0.0:${API_PORT}
       Database__ConnectionString: Host=${POSTGRES_HOST};Port=${POSTGRES_PORT};Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};SSL Mode=Require;Trust Server Certificate=true;Max Auto Prepare=0;No Reset On Close=true
       Jwt__Key: ${JWT_KEY:?Set JWT_KEY}
       Jwt__Issuer: ${JWT_ISSUER:?Set JWT_ISSUER}
