@@ -10,6 +10,10 @@ public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
     {
         builder.HasKey(t => t.Id);
 
+        builder.Property(t => t.Title)
+            .IsRequired()
+            .HasMaxLength(200);
+
         builder.Property(t => t.TicketCode)
             .IsRequired()
             .HasMaxLength(64);

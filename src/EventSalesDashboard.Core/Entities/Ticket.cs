@@ -7,6 +7,7 @@ public class Ticket : BaseEntity
 {
   private const string Alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
+  public string Title { get; private set; }
   public decimal Price { get; private set; }
   public string TicketCode { get; private set; }
 
@@ -18,11 +19,13 @@ public class Ticket : BaseEntity
   private Ticket() { }
 
   private Ticket(
+      string title,
       decimal price,
       string ticketCode,
       Event targetEvent,
       int stock)
   {
+    Title = title;
     Price = price;
     TicketCode = ticketCode;
     TargetEvent = targetEvent;
@@ -31,16 +34,18 @@ public class Ticket : BaseEntity
   }
 
   public static Result<Ticket> Create(
+        string title,
         decimal price,
         Event targetEvent,
         int stock)
   {
-    var errors = Validate(price, stock);
+    var errors = Validate(title, price, stock);
 
     if (errors.Count > 0)
       return Result.Fail(errors);
 
     var ticket = new Ticket(
+        title,
         price,
         Generate(),
         targetEvent,
@@ -49,9 +54,9 @@ public class Ticket : BaseEntity
     return Result.Ok(ticket);
   }
 
-  public Result Update(decimal? price, int? stock)
+  public Result Update(string? title, decimal? price, int? stock)
   {
-    var errors = Validate(price ?? Price, stock ?? Stock);
+    var errors = Validate(title ?? Title, price ?? Price, stock ?? Stock);
 
     if (errors.Count > 0)
       return Result.Fail(errors);
@@ -81,9 +86,12 @@ public class Ticket : BaseEntity
       Stock += quantity;
   }
 
-  private static List<string> Validate(decimal price, int stock)
+  private static List<string> Validate(string title, decimal price, int stock)
   {
     var errors = new List<string>();
+
+    if (string.IsNullOrWhiteSpace(title))
+      errors.Add("Title cannot be empty");
 
     if (price < 0)
       errors.Add("Price cannot be negative");

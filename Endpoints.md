@@ -97,6 +97,48 @@ All error responses share this shape. `detail`, `errors`, and `traceId` may be o
 }
 ```
 
+### Common: OrderItemResponse
+
+```json
+{
+  "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+  "ticketId": "7d1c9e5a-4b2f-4a1e-9c3d-8f6a2b1c0d4e",
+  "eventId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "ticketCode": "AB12CD",
+  "priceOnAdd": 49.99,
+  "quantity": 3,
+  "lineTotal": 149.97
+}
+```
+
+`priceOnAdd` is the ticket price at the moment the order was created; `lineTotal` is `priceOnAdd * quantity`.
+
+### Common: OrderResponse
+
+```json
+{
+  "id": "8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c",
+  "customerId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+  "status": "Pending",
+  "purchasedAt": null,
+  "createdAt": "2026-12-07T12:00:00+00:00",
+  "total": 149.97,
+  "items": [
+    {
+      "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "ticketId": "7d1c9e5a-4b2f-4a1e-9c3d-8f6a2b1c0d4e",
+      "eventId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "ticketCode": "AB12CD",
+      "priceOnAdd": 49.99,
+      "quantity": 3,
+      "lineTotal": 149.97
+    }
+  ]
+}
+```
+
+`status` is one of `Pending`, `Paid`, `Cancelled`, or `Refunded`. `purchasedAt` is set when the order is paid. `total` is the sum of all item `lineTotal` values.
+
 ---
 
 ## Auth
@@ -1533,6 +1575,552 @@ No response body.
 
 ---
 
+## Orders
+
+Orders are owned by the authenticated user, and every order route requires a Bearer token. Creating an order reserves stock for each referenced ticket. The order state machine is:
+
+| From | To | Effect |
+|---|---|---|
+| `Pending` | `Paid` | sets `purchasedAt` |
+| `Pending` | `Cancelled` | releases reserved stock |
+| `Paid` | `Refunded` | releases reserved stock |
+
+`status` is serialized as a string: `Pending`, `Paid`, `Cancelled`, or `Refunded`. Invalid transitions return `409 Conflict`.
+
+Pagination follows the same `page` / `pageSize` rules as Events. Malformed query values fail model binding and return the common `400` ProblemDetails body.
+
+### GET `/api/orders/my`
+
+Returns non-deleted orders for the current user, newest `createdAt` first.
+
+**Auth:** Bearer token required
+
+**Input:** no body. Query: `page`, `pageSize`.
+
+```http
+GET /api/orders/my?page=1&pageSize=20
+Authorization: Bearer <accessToken>
+```
+
+**Success — 200 OK**
+
+```json
+{
+  "items": [
+    {
+      "id": "8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c",
+      "customerId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+      "status": "Paid",
+      "purchasedAt": "2026-12-07T12:05:00+00:00",
+      "createdAt": "2026-12-07T12:00:00+00:00",
+      "total": 149.97,
+      "items": [
+        {
+          "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+          "ticketId": "7d1c9e5a-4b2f-4a1e-9c3d-8f6a2b1c0d4e",
+          "eventId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+          "ticketCode": "AB12CD",
+          "priceOnAdd": 49.99,
+          "quantity": 3,
+          "lineTotal": 149.97
+        }
+      ]
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+Ordered by `createdAt` descending, then `id`.
+
+**Failure — 401 Unauthorized**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Invalid user credentials",
+  "status": 401,
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 422 Unprocessable Entity**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.20",
+  "title": "Invalid pagination parameters",
+  "status": 422,
+  "detail": "One or more validation errors occurred.",
+  "errors": ["PageSize must be between 1 and 100."],
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+---
+
+### GET `/api/orders/{orderId}`
+
+Returns a single non-deleted order owned by the current user, including its items.
+
+**Auth:** Bearer token required (owner of the order)
+
+**Input:** no body. Path parameter: `orderId` (GUID).
+
+```http
+GET /api/orders/8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c
+Authorization: Bearer <accessToken>
+```
+
+**Success — 200 OK**
+
+```json
+{
+  "id": "8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c",
+  "customerId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+  "status": "Paid",
+  "purchasedAt": "2026-12-07T12:05:00+00:00",
+  "createdAt": "2026-12-07T12:00:00+00:00",
+  "total": 149.97,
+  "items": [
+    {
+      "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "ticketId": "7d1c9e5a-4b2f-4a1e-9c3d-8f6a2b1c0d4e",
+      "eventId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "ticketCode": "AB12CD",
+      "priceOnAdd": 49.99,
+      "quantity": 3,
+      "lineTotal": 149.97
+    }
+  ]
+}
+```
+
+**Failure — 401 Unauthorized**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Invalid user credentials",
+  "status": 401,
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 403 Forbidden**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.3",
+  "title": "Cannot access not owned order",
+  "status": 403,
+  "detail": "User is not owner of 8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c order.",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 404 Not Found**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "Order not found",
+  "status": 404,
+  "detail": "Order with id 8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c not found",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+---
+
+### POST `/api/orders`
+
+Creates a `Pending` order for the current user and reserves stock for every referenced ticket. The order total and each item's `priceOnAdd` are captured from the tickets at creation time.
+
+Duplicate `ticketId` entries in the request are grouped and their quantities are summed. At least one item is required, and every quantity must be greater than zero.
+
+**Auth:** Bearer token required
+
+**Input**
+
+```http
+POST /api/orders
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "items": [
+    {
+      "ticketId": "7d1c9e5a-4b2f-4a1e-9c3d-8f6a2b1c0d4e",
+      "quantity": 3
+    }
+  ]
+}
+```
+
+**Success — 201 Created**
+
+`Location: /api/orders/{id}`
+
+```json
+{
+  "id": "8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c",
+  "customerId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+  "status": "Pending",
+  "purchasedAt": null,
+  "createdAt": "2026-12-07T12:00:00+00:00",
+  "total": 149.97,
+  "items": [
+    {
+      "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "ticketId": "7d1c9e5a-4b2f-4a1e-9c3d-8f6a2b1c0d4e",
+      "eventId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "ticketCode": "AB12CD",
+      "priceOnAdd": 49.99,
+      "quantity": 3,
+      "lineTotal": 149.97
+    }
+  ]
+}
+```
+
+**Failure — 400 Bad Request**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "Bad Request",
+  "status": 400,
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 401 Unauthorized**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Invalid user credentials",
+  "status": 401,
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 404 Not Found**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "Ticket not found",
+  "status": 404,
+  "detail": "Ticket(s) with id 7d1c9e5a-4b2f-4a1e-9c3d-8f6a2b1c0d4e not found",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 409 Conflict**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.9",
+  "title": "Order cannot be created",
+  "status": 409,
+  "detail": "Not enough stock for ticket AB12CD",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 422 Unprocessable Entity**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.20",
+  "title": "Order validation failed",
+  "status": 422,
+  "detail": "One or more validation errors occurred.",
+  "errors": ["Order must contain at least one item"],
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+The same title and status are returned with `errors: ["Quantity must be greater than zero"]` when any item has a non-positive quantity.
+
+**Failure — 500 Internal Server Error**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.6.1",
+  "title": "An error occurred while processing your request.",
+  "status": 500,
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+---
+
+### POST `/api/orders/{orderId}/pay`
+
+Moves a `Pending` order to `Paid` and sets `purchasedAt`.
+
+**Auth:** Bearer token required (owner of the order)
+
+**Input:** no body. Path parameter: `orderId` (GUID).
+
+```http
+POST /api/orders/8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c/pay
+Authorization: Bearer <accessToken>
+```
+
+**Success — 200 OK**
+
+```json
+{
+  "id": "8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c",
+  "customerId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+  "status": "Paid",
+  "purchasedAt": "2026-12-07T12:05:00+00:00",
+  "createdAt": "2026-12-07T12:00:00+00:00",
+  "total": 149.97,
+  "items": [
+    {
+      "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "ticketId": "7d1c9e5a-4b2f-4a1e-9c3d-8f6a2b1c0d4e",
+      "eventId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "ticketCode": "AB12CD",
+      "priceOnAdd": 49.99,
+      "quantity": 3,
+      "lineTotal": 149.97
+    }
+  ]
+}
+```
+
+**Failure — 401 Unauthorized**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Invalid user credentials",
+  "status": 401,
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 403 Forbidden**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.3",
+  "title": "Cannot modify not owned order",
+  "status": 403,
+  "detail": "User is not owner of 8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c order.",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 404 Not Found**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "Order not found",
+  "status": 404,
+  "detail": "Order with id 8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c not found",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 409 Conflict**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.9",
+  "title": "Invalid order state",
+  "status": 409,
+  "detail": "Only pending orders can be paid",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+---
+
+### POST `/api/orders/{orderId}/cancel`
+
+Cancels a `Pending` order and releases the stock reserved when it was created.
+
+**Auth:** Bearer token required (owner of the order)
+
+**Input:** no body. Path parameter: `orderId` (GUID).
+
+```http
+POST /api/orders/8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c/cancel
+Authorization: Bearer <accessToken>
+```
+
+**Success — 200 OK**
+
+```json
+{
+  "id": "8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c",
+  "customerId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+  "status": "Cancelled",
+  "purchasedAt": null,
+  "createdAt": "2026-12-07T12:00:00+00:00",
+  "total": 149.97,
+  "items": [
+    {
+      "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "ticketId": "7d1c9e5a-4b2f-4a1e-9c3d-8f6a2b1c0d4e",
+      "eventId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "ticketCode": "AB12CD",
+      "priceOnAdd": 49.99,
+      "quantity": 3,
+      "lineTotal": 149.97
+    }
+  ]
+}
+```
+
+**Failure — 401 Unauthorized**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Invalid user credentials",
+  "status": 401,
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 403 Forbidden**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.3",
+  "title": "Cannot cancel not owned order",
+  "status": 403,
+  "detail": "User is not owner of 8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c order.",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 404 Not Found**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "Order not found",
+  "status": 404,
+  "detail": "Order with id 8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c not found",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 409 Conflict**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.9",
+  "title": "Invalid order state",
+  "status": 409,
+  "detail": "Only pending orders can be cancelled",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+---
+
+### POST `/api/orders/{orderId}/refund`
+
+Refunds a `Paid` order and releases the stock reserved for it. `purchasedAt` is preserved.
+
+**Auth:** Bearer token required (owner of the order)
+
+**Input:** no body. Path parameter: `orderId` (GUID).
+
+```http
+POST /api/orders/8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c/refund
+Authorization: Bearer <accessToken>
+```
+
+**Success — 200 OK**
+
+```json
+{
+  "id": "8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c",
+  "customerId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+  "status": "Refunded",
+  "purchasedAt": "2026-12-07T12:05:00+00:00",
+  "createdAt": "2026-12-07T12:00:00+00:00",
+  "total": 149.97,
+  "items": [
+    {
+      "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "ticketId": "7d1c9e5a-4b2f-4a1e-9c3d-8f6a2b1c0d4e",
+      "eventId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "ticketCode": "AB12CD",
+      "priceOnAdd": 49.99,
+      "quantity": 3,
+      "lineTotal": 149.97
+    }
+  ]
+}
+```
+
+**Failure — 401 Unauthorized**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Invalid user credentials",
+  "status": 401,
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 403 Forbidden**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.3",
+  "title": "Cannot refund not owned order",
+  "status": 403,
+  "detail": "User is not owner of 8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c order.",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 404 Not Found**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "Order not found",
+  "status": 404,
+  "detail": "Order with id 8a2f1c3d-4b5e-4f6a-9b7c-8d9e0f1a2b3c not found",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 409 Conflict**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.9",
+  "title": "Invalid order state",
+  "status": 409,
+  "detail": "Only paid orders can be refunded",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+---
+
 ## Endpoint Summary
 
 | Method | Route | Auth | Input |
@@ -1556,3 +2144,9 @@ No response body.
 | GET | `/api/tickets/{ticketId}` | Anonymous | route `ticketId` |
 | PATCH | `/api/tickets/{ticketId}` | Bearer | `price?`, `stock?` |
 | DELETE | `/api/tickets/{ticketId}` | Bearer | none |
+| GET | `/api/orders/my` | Bearer | `page`, `pageSize` |
+| GET | `/api/orders/{orderId}` | Bearer | route `orderId` |
+| POST | `/api/orders` | Bearer | `items` |
+| POST | `/api/orders/{orderId}/pay` | Bearer | none |
+| POST | `/api/orders/{orderId}/cancel` | Bearer | none |
+| POST | `/api/orders/{orderId}/refund` | Bearer | none |

@@ -36,7 +36,7 @@ public static class UpdateTicketEndpoint
           "Cannot modify not owned ticket",
           $"User is not owner of {ticket.TargetEventId} event.");
 
-    var result = ticket.Update(request.Price, request.Stock);
+    var result = ticket.Update(request.Title, request.Price, request.Stock);
 
     if (result.IsFailed)
       return ProblemExtension.ValidationProblem(

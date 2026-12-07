@@ -8,6 +8,7 @@ public static class TicketMappings
     public static TicketResponse ToResponseDto(this Ticket ticket) =>
         new(
             ticket.Id,
+            ticket.Title,
             ticket.TargetEventId,
             ticket.Price,
             ticket.TicketCode,

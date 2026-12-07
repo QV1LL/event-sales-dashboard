@@ -36,6 +36,7 @@ public static class AddTicketEndpoint
           $"User is not owner of {eventEntity.Id} event.");
 
     var ticketResult = Ticket.Create(
+        title: request.Title,
         price: request.Price,
         targetEvent: eventEntity,
         stock: request.Stock);
