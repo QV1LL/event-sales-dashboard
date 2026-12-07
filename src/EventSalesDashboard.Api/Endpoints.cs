@@ -1,5 +1,6 @@
 using EventSalesDashboard.Application.Features.Auth;
 using EventSalesDashboard.Application.Features.Events;
+using EventSalesDashboard.Application.Features.Orders;
 using EventSalesDashboard.Application.Features.Tickets;
 
 namespace EventSalesDashboard.Api;
@@ -51,5 +52,16 @@ public static class Endpoints
     ticketsGroup.MapGet("/event/{eventId:guid}", GetTicketsByEvent.HandleAsync);
     ticketsGroup.MapPatch("/{ticketId:guid}", UpdateTicketEndpoint.HandleAsync);
     ticketsGroup.MapDelete("/{ticketId:guid}", DeleteTicketEndpoint.HandleAsync);
+
+    var ordersGroup = app.MapGroup("/api/orders")
+      .WithTags("Orders")
+      .RequireAuthorization();
+
+    ordersGroup.MapGet("/my", GetUserOrdersEndpoint.HandleAsync);
+    ordersGroup.MapGet("/{orderId:guid}", GetOrderDetailsEndpoint.HandleAsync);
+    ordersGroup.MapPost("/", AddOrderEndpoint.HandleAsync);
+    ordersGroup.MapPost("/{orderId:guid}/pay", PayOrderEndpoint.HandleAsync);
+    ordersGroup.MapPost("/{orderId:guid}/cancel", CancelOrderEndpoint.HandleAsync);
+    ordersGroup.MapPost("/{orderId:guid}/refund", RefundOrderEndpoint.HandleAsync);
   }
 }

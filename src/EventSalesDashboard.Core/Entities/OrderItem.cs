@@ -10,6 +10,8 @@ public class OrderItem : BaseEntity
   public Guid TicketId { get; private set; }
   public Ticket Ticket { get; private set; }
 
+
+  public decimal PriceOnAdd { get; private set; }
   public int Quantity { get; private set; }
 
   private OrderItem() { }
@@ -24,6 +26,7 @@ public class OrderItem : BaseEntity
     Ticket = ticket;
     TicketId = ticket.Id;
     Quantity = quantity;
+    PriceOnAdd = ticket.Price;
   }
 
   public static Result<OrderItem> Create(
@@ -31,6 +34,9 @@ public class OrderItem : BaseEntity
       Ticket ticket,
       int quantity)
   {
+    if (quantity <= 0)
+      return Result.Fail("Quantity must be greater than zero");
+
     var orderItem = new OrderItem(
         order,
         ticket,

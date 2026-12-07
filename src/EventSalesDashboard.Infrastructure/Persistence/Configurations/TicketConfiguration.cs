@@ -17,6 +17,9 @@ public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
         builder.HasIndex(t => t.TicketCode)
             .IsUnique();
 
+        builder.Property(t => t.Price)
+            .IsRequired();
+
         builder.Property(t => t.Stock)
             .IsRequired();
 

@@ -62,6 +62,25 @@ public class Ticket : BaseEntity
     return Result.Ok();
   }
 
+  public Result Reserve(int quantity)
+  {
+    if (quantity <= 0)
+      return Result.Fail("Quantity must be greater than zero");
+
+    if (Stock < quantity)
+      return Result.Fail($"Not enough stock for ticket {TicketCode}");
+
+    Stock -= quantity;
+
+    return Result.Ok();
+  }
+
+  public void Release(int quantity)
+  {
+    if (quantity > 0)
+      Stock += quantity;
+  }
+
   private static List<string> Validate(decimal price, int stock)
   {
     var errors = new List<string>();
