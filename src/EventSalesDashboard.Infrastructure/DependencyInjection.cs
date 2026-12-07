@@ -53,7 +53,6 @@ public static class DependencyInjection
         {
           options.Password.RequiredLength = 8;
           options.User.RequireUniqueEmail = true;
-          options.SignIn.RequireConfirmedEmail = true;
         })
         .AddRoles<IdentityRole<Guid>>()
         .AddEntityFrameworkStores<EventSalesDashboardContext>()
