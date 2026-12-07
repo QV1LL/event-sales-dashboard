@@ -1,6 +1,5 @@
-using System.Linq.Expressions;
+using EventSalesDashboard.Application.Dtos;
 using EventSalesDashboard.Core.Entities;
-using EventSalesDashboard.Core.Enums;
 
 namespace EventSalesDashboard.Application.Features.Events.Dtos;
 
@@ -24,19 +23,7 @@ public sealed record EventResponse(
 
 public static class EventMappings
 {
-    public static Expression<Func<Event, EventResponse>> ToResponse(string cdnBase) =>
-        e => new EventResponse(
-            e.Id,
-            e.Title,
-            e.Description,
-            e.Category,
-            e.Location,
-            e.BeginAt,
-            e.EndAt,
-            e.Organizers,
-            e.Image.ToDto(cdnBase));
-
-    public static EventResponse ToResponseDto(this Event e, string cdnBase) =>
+    public static EventResponse ToResponseDto(this Event e, ImageUrlService imageUrls) =>
         new(
             e.Id,
             e.Title,
@@ -46,15 +33,15 @@ public static class EventMappings
             e.BeginAt,
             e.EndAt,
             e.Organizers,
-            e.Image.ToDto(cdnBase));
+            imageUrls.ToDto(e.Image));
 
-    public static ImageDto? ToDto(this Image? image, string cdnBase) =>
-        image is null
-            ? null
-            : new ImageDto(
-                image.GetUrl(cdnBase, ImageVariant.Thumb),
-                image.GetUrl(cdnBase, ImageVariant.Md),
-                image.GetUrl(cdnBase, ImageVariant.Lg),
-                image.Width,
-                image.Height);
+    public static PagedResponse<EventResponse> ToResponseDto(
+        this PagedResponse<Event> page,
+        ImageUrlService imageUrls) =>
+        new(
+            page.Items.Select(e => e.ToResponseDto(imageUrls)).ToList(),
+            page.Page,
+            page.PageSize,
+            page.TotalCount,
+            page.TotalPages);
 }

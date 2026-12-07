@@ -1,3 +1,4 @@
+using Amazon.S3;
 using EventSalesDashboard.Application.Features.Events.Dtos;
 using EventSalesDashboard.Application.Helpers;
 using EventSalesDashboard.Infrastructure.Options;
@@ -14,12 +15,14 @@ public static class GetEventByIdEndpoint
   public static async Task<IResult> HandleAsync(
       [FromRoute] Guid id,
       IOptions<S3Options> options,
+      IAmazonS3 s3,
       EventSalesDashboardContext dbContext,
       CancellationToken cancellationToken
       )
   {
     var eventEntity = await dbContext.Events
       .AsNoTracking()
+      .Include(e => e.Image)
       .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
     if (eventEntity is null)
@@ -27,15 +30,6 @@ public static class GetEventByIdEndpoint
           "Event not found",
           $"Event with it {id} not found");
 
-    return Results.Ok(new EventResponse(
-          Id: eventEntity.Id,
-          Title: eventEntity.Title,
-          Description: eventEntity.Description,
-          Category: eventEntity.Category,
-          Location: eventEntity.Location,
-          BeginAt: eventEntity.BeginAt,
-          Organizers: eventEntity.Organizers,
-          EndAt: eventEntity.EndAt,
-          Image: eventEntity.Image.ToDto(options.Value.Endpoint)));
+    return Results.Ok(eventEntity.ToResponseDto(new ImageUrlService(s3, options)));
   }
 }

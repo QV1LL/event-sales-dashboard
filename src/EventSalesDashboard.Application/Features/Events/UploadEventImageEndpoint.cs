@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Amazon.S3;
 using EventSalesDashboard.Application.Features.Events.Dtos;
 using EventSalesDashboard.Application.Helpers;
 using EventSalesDashboard.Core.Entities;
@@ -24,6 +25,7 @@ public static class UploadEventImageEndpoint
       [FromRoute] Guid eventId,
       [FromForm] IFormFile file,
       IOptions<S3Options> options,
+      IAmazonS3 s3,
       ClaimsPrincipal principal,
       EventSalesDashboardContext dbContext,
       IImageProcessor processor,
@@ -101,7 +103,7 @@ public static class UploadEventImageEndpoint
       catch { }
     }
 
-    return Results.Ok(eventEntity.ToResponseDto(options.Value.Endpoint));
+    return Results.Ok(eventEntity.ToResponseDto(new ImageUrlService(s3, options)));
   }
 
   private static Task DeleteBlobsAsync(IBlobStorage storage, string storageId) =>

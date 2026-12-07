@@ -1,3 +1,4 @@
+using Amazon.S3;
 using EventSalesDashboard.Application.Dtos;
 using EventSalesDashboard.Application.Features.Events.Dtos;
 using EventSalesDashboard.Application.Helpers;
@@ -14,19 +15,20 @@ public static class GetAllEventsEndpoint
     public static async Task<IResult> HandleAsync(
         [AsParameters] PaginationRequest pagination,
         IOptions<S3Options> options,
+        IAmazonS3 s3,
         EventSalesDashboardContext dbContext,
         CancellationToken cancellationToken)
     {
         if (pagination.Validate() is { } validationError)
             return validationError;
 
-        var response = await dbContext.Events
+        var page = await dbContext.Events
             .AsNoTracking()
+            .Include(e => e.Image)
             .OrderByDescending(e => e.BeginAt)
             .ThenBy(e => e.Id)
-            .Select(EventMappings.ToResponse(options.Value.Endpoint))
             .ToPagedResponseAsync(pagination, cancellationToken);
 
-        return Results.Ok(response);
+        return Results.Ok(page.ToResponseDto(new ImageUrlService(s3, options)));
     }
 }

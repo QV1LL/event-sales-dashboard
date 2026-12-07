@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Amazon.S3;
 using EventSalesDashboard.Application.Features.Events.Dtos;
 using EventSalesDashboard.Application.Helpers;
 using EventSalesDashboard.Infrastructure.Options;
@@ -17,6 +18,7 @@ public static class SetEventOrganizersEndpoint
       [FromRoute] Guid eventId,
       [FromBody] Request request,
       IOptions<S3Options> options,
+      IAmazonS3 s3,
       ClaimsPrincipal principal,
       EventSalesDashboardContext dbContext,
       CancellationToken cancellationToken)
@@ -27,6 +29,7 @@ public static class SetEventOrganizersEndpoint
       return ProblemExtension.Unauthorized("Invalid user credentials");
 
     var eventEntity = await dbContext.Events
+      .Include(e => e.Image)
       .FirstOrDefaultAsync(e => e.Id == eventId, cancellationToken);
 
     if (eventEntity is null)
@@ -48,6 +51,6 @@ public static class SetEventOrganizersEndpoint
 
     await dbContext.SaveChangesAsync(cancellationToken);
 
-    return Results.Ok(eventEntity.ToResponseDto(options.Value.Endpoint));
+    return Results.Ok(eventEntity.ToResponseDto(new ImageUrlService(s3, options)));
   }
 }
