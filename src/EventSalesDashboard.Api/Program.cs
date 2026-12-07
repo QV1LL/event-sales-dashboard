@@ -19,7 +19,6 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddInfrastructure();
-builder.Services.AddAntiforgery();
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
@@ -39,7 +38,6 @@ app.UseCors(allowFrontendOrigins);
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseAntiforgery();
 
 app.MapEndpoints();
 
