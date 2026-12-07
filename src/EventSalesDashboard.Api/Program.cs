@@ -19,6 +19,7 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddInfrastructure();
+builder.Services.AddAntiforgery();
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
