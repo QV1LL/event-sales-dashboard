@@ -1,5 +1,6 @@
 using EventSalesDashboard.Application.Features.Auth;
 using EventSalesDashboard.Application.Features.Events;
+using EventSalesDashboard.Application.Features.Tickets;
 
 namespace EventSalesDashboard.Api;
 
@@ -35,6 +36,20 @@ public static class Endpoints
     eventsGroup.MapPut("/{eventId:guid}/image", UploadEventImageEndpoint.HandleAsync)
       .DisableAntiforgery();
     eventsGroup.MapDelete("/{eventId:guid}/image", DeleteEventImageEndpoint.HandleAsync);
+    eventsGroup.MapDelete("/{eventId:guid}", DeleteEventEndpoint.HandleAsync);
     eventsGroup.MapPatch("/{eventId:guid}", UpdateEventEndpoint.HandleAsync);
+    eventsGroup.MapGet("/{eventId:guid}/tickets", GetTicketsByEvent.HandleAsync)
+      .AllowAnonymous();
+
+    var ticketsGroup = app.MapGroup("/api/tickets")
+      .WithTags("Tickets")
+      .RequireAuthorization();
+
+    ticketsGroup.MapPost("/", AddTicketEndpoint.HandleAsync);
+    ticketsGroup.MapGet("/{ticketId:guid}", GetTicketByIdEndpoint.HandleAsync)
+      .AllowAnonymous();
+    ticketsGroup.MapGet("/event/{eventId:guid}", GetTicketsByEvent.HandleAsync);
+    ticketsGroup.MapPatch("/{ticketId:guid}", UpdateTicketEndpoint.HandleAsync);
+    ticketsGroup.MapDelete("/{ticketId:guid}", DeleteTicketEndpoint.HandleAsync);
   }
 }

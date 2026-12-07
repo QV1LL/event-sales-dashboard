@@ -1,31 +1,20 @@
 using System.Security.Claims;
-using Amazon.S3;
 using EventSalesDashboard.Application.Features.Events.Dtos;
 using EventSalesDashboard.Application.Helpers;
-using EventSalesDashboard.Infrastructure.Options;
 using EventSalesDashboard.Infrastructure.Persistence;
+using EventSalesDashboard.Infrastructure.Services.Image;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace EventSalesDashboard.Application.Features.Events;
 
 public static class UpdateEventEndpoint
 {
-  public record Request(
-      string? Title,
-      string? Description,
-      string? Category,
-      string? Location,
-      DateTimeOffset? BeginAt,
-      DateTimeOffset? EndAt);
-
   public static async Task<IResult> HandleAsync(
       [FromRoute] Guid eventId,
-      [FromBody] Request request,
-      IOptions<S3Options> options,
-      IAmazonS3 s3,
+      [FromBody] UpdateEventRequest request,
+      IImageUrlService imageUrls,
       ClaimsPrincipal principal,
       EventSalesDashboardContext dbContext,
       CancellationToken cancellationToken)
@@ -64,6 +53,6 @@ public static class UpdateEventEndpoint
 
     await dbContext.SaveChangesAsync(cancellationToken);
 
-    return Results.Ok(eventEntity.ToResponseDto(new ImageUrlService(s3, options)));
+    return Results.Ok(eventEntity.ToResponseDto(imageUrls));
   }
 }

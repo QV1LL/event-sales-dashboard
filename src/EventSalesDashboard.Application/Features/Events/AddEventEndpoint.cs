@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using EventSalesDashboard.Application.Features.Events.Dtos;
 using EventSalesDashboard.Application.Helpers;
 using EventSalesDashboard.Core.Entities;
 using EventSalesDashboard.Infrastructure.Persistence;
@@ -10,24 +11,8 @@ namespace EventSalesDashboard.Application.Features.Events;
 
 public static class AddEventEndpoint
 {
-  public record Request(
-      string Title,
-      string Description,
-      string Category,
-      string Location,
-      DateTimeOffset BeginAt,
-      DateTimeOffset? EndAt);
-  public record Response(
-      Guid Id,
-      string Title,
-      string Description,
-      string Category,
-      string Location,
-      DateTimeOffset BeginAt,
-      DateTimeOffset? EndAt);
-
   public static async Task<IResult> HandleAsync(
-      [FromBody] Request request,
+      [FromBody] AddEventRequest request,
       ClaimsPrincipal claims,
       UserManager<User> userManager,
       EventSalesDashboardContext dbContext,
@@ -62,7 +47,7 @@ public static class AddEventEndpoint
 
     return Results.Created(
         $"/api/events/{eventEntity.Id}",
-        new Response(
+        new AddEventResponse(
           Id: eventEntity.Id,
           Title: eventEntity.Title,
           Description: eventEntity.Description,

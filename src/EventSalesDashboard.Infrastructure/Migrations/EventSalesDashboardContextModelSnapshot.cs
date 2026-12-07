@@ -117,7 +117,7 @@ namespace EventSalesDashboard.Infrastructure.Migrations
                     b.HasIndex("StorageId")
                         .IsUnique();
 
-                    b.ToTable("Image");
+                    b.ToTable("Images");
                 });
 
             modelBuilder.Entity("EventSalesDashboard.Core.Entities.Order", b =>
@@ -150,7 +150,7 @@ namespace EventSalesDashboard.Infrastructure.Migrations
 
                     b.HasIndex("CustomerId");
 
-                    b.ToTable("Order");
+                    b.ToTable("Orders");
                 });
 
             modelBuilder.Entity("EventSalesDashboard.Core.Entities.OrderItem", b =>
@@ -183,7 +183,7 @@ namespace EventSalesDashboard.Infrastructure.Migrations
 
                     b.HasIndex("TicketId");
 
-                    b.ToTable("OrderItem");
+                    b.ToTable("OrderItems");
                 });
 
             modelBuilder.Entity("EventSalesDashboard.Core.Entities.Ticket", b =>
@@ -222,7 +222,7 @@ namespace EventSalesDashboard.Infrastructure.Migrations
                     b.HasIndex("TicketCode")
                         .IsUnique();
 
-                    b.ToTable("Ticket");
+                    b.ToTable("Tickets");
                 });
 
             modelBuilder.Entity("EventSalesDashboard.Core.Entities.User", b =>

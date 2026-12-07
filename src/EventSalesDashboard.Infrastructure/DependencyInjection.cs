@@ -82,6 +82,7 @@ public static class DependencyInjection
     services.AddScoped<ITokenService, TokenService>();
     services.AddTransient<IBlobStorage, S3BlobStorage>();
     services.AddSingleton<IImageProcessor, ImageProcessor>();
+    services.AddSingleton<IImageUrlService, ImageUrlService>();
     services.AddSingleton<IAmazonS3>(sp =>
     {
       var options = sp.GetRequiredService<IOptions<S3Options>>().Value;

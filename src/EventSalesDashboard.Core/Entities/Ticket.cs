@@ -1,9 +1,12 @@
+using System.Security.Cryptography;
 using FluentResults;
 
 namespace EventSalesDashboard.Core.Entities;
 
 public class Ticket : BaseEntity
 {
+  private const string Alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
   public decimal Price { get; private set; }
   public string TicketCode { get; private set; }
 
@@ -29,16 +32,51 @@ public class Ticket : BaseEntity
 
   public static Result<Ticket> Create(
         decimal price,
-        string ticketCode,
         Event targetEvent,
         int stock)
   {
+    var errors = Validate(price, stock);
+
+    if (errors.Count > 0)
+      return Result.Fail(errors);
+
     var ticket = new Ticket(
         price,
-        ticketCode,
+        Generate(),
         targetEvent,
         stock);
 
     return Result.Ok(ticket);
+  }
+
+  public Result Update(decimal? price, int? stock)
+  {
+    var errors = Validate(price ?? Price, stock ?? Stock);
+
+    if (errors.Count > 0)
+      return Result.Fail(errors);
+
+    if (price is not null) Price = price.Value;
+    if (stock is not null) Stock = stock.Value;
+
+    return Result.Ok();
+  }
+
+  private static List<string> Validate(decimal price, int stock)
+  {
+    var errors = new List<string>();
+
+    if (price < 0)
+      errors.Add("Price cannot be negative");
+
+    if (stock < 0)
+      errors.Add("Stock cannot be negative");
+
+    return errors;
+  }
+
+  public static string Generate(int length = 6)
+  {
+    return RandomNumberGenerator.GetString(Alphabet, length);
   }
 }
