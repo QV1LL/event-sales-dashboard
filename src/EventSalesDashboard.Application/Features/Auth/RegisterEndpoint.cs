@@ -2,6 +2,7 @@ using EventSalesDashboard.Application.Helpers;
 using EventSalesDashboard.Core.Entities;
 using EventSalesDashboard.Infrastructure.Persistence;
 using EventSalesDashboard.Infrastructure.Services.Auth;
+using EventSalesDashboard.Infrastructure.Services.Email;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -10,8 +11,14 @@ namespace EventSalesDashboard.Application.Features.Auth;
 
 public static class RegisterEndpoint
 {
-  public record Request(string Username, string Email, string Password);
-  public record Response(string AccessToken);
+  public record Request(
+      string Username,
+      string Email,
+      string Password,
+      string ClientConfirmUrl);
+  public record Response(
+      string AccessToken,
+      string Message);
 
   public static async Task<IResult> HandleAsync(
       [FromBody] Request request,
@@ -19,8 +26,8 @@ public static class RegisterEndpoint
       UserManager<User> userManager,
       EventSalesDashboardContext dbContext,
       HttpContext httpContext,
-      CancellationToken cancellationToken
-      )
+      CancellationToken cancellationToken,
+      IEmailSender emailSender)
   {
     var userResult = User.Create(request.Username, request.Email);
 
@@ -47,6 +54,14 @@ public static class RegisterEndpoint
 
     httpContext.SetRefreshTokenCookie(refreshToken);
 
-    return Results.Ok(new Response(accessToken));
+    await EmailConfirmationSender.SendAsync(
+        user,
+        request.ClientConfirmUrl,
+        userManager,
+        emailSender,
+        cancellationToken);
+
+    return Results.Ok(new Response(
+          accessToken, $"Confirmation link was sent to {request.Email}"));
   }
 }

@@ -5,9 +5,11 @@ using EventSalesDashboard.Core.Entities;
 using EventSalesDashboard.Infrastructure.Options;
 using EventSalesDashboard.Infrastructure.Persistence;
 using EventSalesDashboard.Infrastructure.Services.Auth;
+using EventSalesDashboard.Infrastructure.Services.Email;
 using EventSalesDashboard.Infrastructure.Services.Image;
 using EventSalesDashboard.Infrastructure.Services.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,6 +38,11 @@ public static class DependencyInjection
         .ValidateDataAnnotations()
         .ValidateOnStart();
 
+    services.AddOptions<EmailOptions>()
+        .BindConfiguration(EmailOptions.SectionName)
+        .ValidateDataAnnotations()
+        .ValidateOnStart();
+
     services.AddDbContext<EventSalesDashboardContext>((serviceProvider, options) =>
         {
           var dbOptions = serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
@@ -46,6 +53,7 @@ public static class DependencyInjection
         {
           options.Password.RequiredLength = 8;
           options.User.RequireUniqueEmail = true;
+          options.SignIn.RequireConfirmedEmail = true;
         })
         .AddRoles<IdentityRole<Guid>>()
         .AddEntityFrameworkStores<EventSalesDashboardContext>()
@@ -77,9 +85,17 @@ public static class DependencyInjection
           };
         });
 
-    services.AddAuthorization();
+    services.AddAuthorizationBuilder()
+        .AddPolicy(AuthPolicies.VerifiedEmail, policy =>
+        {
+          policy.RequireAuthenticatedUser();
+          policy.AddRequirements(new EmailConfirmedRequirement());
+        });
+
+    services.AddScoped<IAuthorizationHandler, EmailConfirmedHandler>();
 
     services.AddScoped<ITokenService, TokenService>();
+    services.AddTransient<IEmailSender, MailKitEmailSender>();
     services.AddTransient<IBlobStorage, S3BlobStorage>();
     services.AddSingleton<IImageProcessor, ImageProcessor>();
     services.AddSingleton<IImageUrlService, ImageUrlService>();

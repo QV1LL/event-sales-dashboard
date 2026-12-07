@@ -14,6 +14,7 @@
 - JSON property names are camelCase.
 - Errors use [ProblemDetails](https://datatracker.ietf.org/doc/html/rfc7807) (`application/problem+json`).
 - Authenticated endpoints require `Authorization: Bearer <accessToken>`.
+- Mutating Event, Ticket, and Order endpoints also require a verified email (`EmailConfirmed = true`). An otherwise valid token for an unverified account receives `403 Forbidden`.
 - A missing or invalid bearer token produces a framework `401` with title `Unauthorized`. The `401` examples in endpoint sections show the handler-level variant (`Invalid user credentials`) returned when the token is valid but its user id claim is unusable.
 - Refresh tokens are stored in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie named `refreshToken`, scoped to `/api/auth`.
 - Soft-deleted entities (`DeletedAt` set) are excluded from all reads. Only `Image` is physically deleted, and only through the explicit image delete/replace endpoints.
@@ -145,7 +146,7 @@ All error responses share this shape. `detail`, `errors`, and `traceId` may be o
 
 ### POST `/api/auth/register`
 
-Creates a user, issues an access token, and sets the refresh-token cookie.
+Creates a user, issues an access token, sets the refresh-token cookie, and sends a confirmation email.
 
 **Auth:** anonymous
 
@@ -155,19 +156,25 @@ Creates a user, issues an access token, and sets the refresh-token cookie.
 {
   "username": "john",
   "email": "john@example.com",
-  "password": "P@ssw0rd!"
+  "password": "P@ssw0rd!",
+  "clientConfirmUrl": "https://app.example.com/confirm-email"
 }
 ```
+
+`clientConfirmUrl` is the frontend confirmation page. The email link is built as `{clientConfirmUrl}?userId={userId}&token={base64UrlToken}`.
 
 **Success — 200 OK**
 
 ```json
 {
-  "accessToken": "eyJhbGciOiJIUzI1NiIs..."
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "message": "Confirmation link was sent to john@example.com"
 }
 ```
 
 Also sets `Set-Cookie: refreshToken=...; HttpOnly; Secure; SameSite=Lax; Path=/api/auth`.
+
+The account must confirm its email before it can log in or use mutating Event, Ticket, and Order endpoints.
 
 **Failure — 401 Unauthorized**
 
@@ -219,7 +226,88 @@ Also sets `Set-Cookie: refreshToken=...; HttpOnly; Secure; SameSite=Lax; Path=/a
 }
 ```
 
-**Validation:** username and email must be non-empty; email must contain `@`; password must satisfy Identity rules (min 8 chars, unique email). The 422 example above is for `User.Create` failures; Identity validation failures return 422 with title `User registration failed`. A concurrent identity update returns 409 with title `Concurrency conflict`.
+**Validation:** username and email must be non-empty; email must contain `@`; password must satisfy Identity rules (min 8 chars, unique email). `clientConfirmUrl` is not validated server-side, but it must be a usable frontend URL for the confirmation link to work. The 422 example above is for `User.Create` failures; Identity validation failures return 422 with title `User registration failed`. A concurrent identity update returns 409 with title `Concurrency conflict`.
+
+---
+
+### POST `/api/auth/confirm-email`
+
+Confirms a user's email address using the `userId` and `token` query parameters from the confirmation email link.
+
+**Auth:** anonymous
+
+**Input**
+
+```json
+{
+  "userId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+  "token": "CfDJ8..."
+}
+```
+
+`token` is the Base64Url-encoded Identity confirmation token from the link.
+
+**Success — 200 OK**
+
+```json
+{
+  "message": "Email confirmed successfully."
+}
+```
+
+If the email is already confirmed, the endpoint also returns `200 OK` with `"Email is already confirmed."`.
+
+**Failure — 400 Bad Request**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "Email confirmation failed",
+  "status": 400,
+  "detail": "Invalid or expired confirmation link.",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+The same `400` is returned when the user does not exist, the token is missing or malformed, or Identity rejects the token. Identity error descriptions are included in `detail` for rejected tokens.
+
+---
+
+### POST `/api/auth/resend-confirmation-email`
+
+Sends a new confirmation email if an unconfirmed account exists for the supplied email. The response is intentionally generic to avoid revealing whether the account exists.
+
+**Auth:** anonymous
+
+**Input**
+
+```json
+{
+  "email": "john@example.com",
+  "clientConfirmUrl": "https://app.example.com/confirm-email"
+}
+```
+
+**Success — 200 OK**
+
+```json
+{
+  "message": "If an unconfirmed account exists for this email, a confirmation link has been sent."
+}
+```
+
+**Failure — 422 Unprocessable Entity**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.20",
+  "title": "Confirmation email validation failed",
+  "status": 422,
+  "detail": "One or more validation errors occurred.",
+  "errors": ["Email and clientConfirmUrl are required."],
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
 
 ---
 
@@ -270,6 +358,8 @@ Also sets the `refreshToken` cookie.
   "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
 }
 ```
+
+Unconfirmed accounts cannot log in and receive the same `401 Invalid credentials` response.
 
 **Failure — 500 Internal Server Error**
 
@@ -609,7 +699,7 @@ GET /api/events/3fa85f64-5717-4562-b3fc-2c963f66afa6
 
 Creates an event owned by the current user.
 
-**Auth:** Bearer token required
+**Auth:** Bearer token required (verified email required)
 
 **Input**
 
@@ -696,7 +786,7 @@ Creates an event owned by the current user.
 
 Replaces the event's organizer list.
 
-**Auth:** Bearer token required (event owner only)
+**Auth:** Bearer token required (verified email required; event owner only)
 
 **Input**
 
@@ -794,7 +884,7 @@ Authorization: Bearer <accessToken>
 
 Uploads (or replaces) the event image. The image is processed into `thumb`, `md`, and `lg` WebP variants and stored in S3.
 
-**Auth:** Bearer token required (event owner only)
+**Auth:** Bearer token required (verified email required; event owner only)
 
 **Input:** `multipart/form-data` with a required file field named `file`.
 
@@ -895,7 +985,7 @@ file=@avatar.jpg
 
 Deletes the event image. This is a **hard delete**: the image row and all S3 blobs are removed.
 
-**Auth:** Bearer token required (event owner only)
+**Auth:** Bearer token required (verified email required; event owner only)
 
 **Input:** no body. Path parameter: `eventId` (GUID).
 
@@ -961,7 +1051,7 @@ No response body.
 
 Updates an event. Only provided fields are changed.
 
-**Auth:** Bearer token required (event owner only)
+**Auth:** Bearer token required (verified email required; event owner only)
 
 **Input**
 
@@ -1066,7 +1156,7 @@ All fields are nullable/optional. `organizers` and `image` are not accepted here
 
 Soft-deletes the event, all its tickets, and its image (`DeletedAt` is set). The row and image blobs remain in storage.
 
-**Auth:** Bearer token required (event owner only)
+**Auth:** Bearer token required (verified email required; event owner only)
 
 **Input:** no body. Path parameter: `eventId` (GUID).
 
@@ -1269,7 +1359,7 @@ Ordered by `price` descending, then `id`.
 
 Creates a ticket for an event owned by the current user. The ticket code is generated by the server and cannot be supplied by the client.
 
-**Auth:** Bearer token required (owner of the target event)
+**Auth:** Bearer token required (verified email required; owner of the target event)
 
 **Input**
 
@@ -1416,7 +1506,7 @@ GET /api/tickets/7d1c9e5a-4b2f-4a1e-9c3d-8f6a2b1c0d4e
 
 Updates a ticket's price and/or stock. The ticket code cannot be changed.
 
-**Auth:** Bearer token required (owner of the ticket's event)
+**Auth:** Bearer token required (verified email required; owner of the ticket's event)
 
 **Input**
 
@@ -1513,7 +1603,7 @@ Both fields are nullable/optional.
 
 Soft-deletes a ticket (`DeletedAt` is set).
 
-**Auth:** Bearer token required (owner of the ticket's event)
+**Auth:** Bearer token required (verified email required; owner of the ticket's event)
 
 **Input:** no body. Path parameter: `ticketId` (GUID).
 
@@ -1742,7 +1832,7 @@ Creates a `Pending` order for the current user and reserves stock for every refe
 
 Duplicate `ticketId` entries in the request are grouped and their quantities are summed. At least one item is required, and every quantity must be greater than zero.
 
-**Auth:** Bearer token required
+**Auth:** Bearer token required (verified email required)
 
 **Input**
 
@@ -1867,7 +1957,7 @@ The same title and status are returned with `errors: ["Quantity must be greater 
 
 Moves a `Pending` order to `Paid` and sets `purchasedAt`.
 
-**Auth:** Bearer token required (owner of the order)
+**Auth:** Bearer token required (verified email required; owner of the order)
 
 **Input:** no body. Path parameter: `orderId` (GUID).
 
@@ -1953,7 +2043,7 @@ Authorization: Bearer <accessToken>
 
 Cancels a `Pending` order and releases the stock reserved when it was created.
 
-**Auth:** Bearer token required (owner of the order)
+**Auth:** Bearer token required (verified email required; owner of the order)
 
 **Input:** no body. Path parameter: `orderId` (GUID).
 
@@ -2039,7 +2129,7 @@ Authorization: Bearer <accessToken>
 
 Refunds a `Paid` order and releases the stock reserved for it. `purchasedAt` is preserved.
 
-**Auth:** Bearer token required (owner of the order)
+**Auth:** Bearer token required (verified email required; owner of the order)
 
 **Input:** no body. Path parameter: `orderId` (GUID).
 
@@ -2125,28 +2215,30 @@ Authorization: Bearer <accessToken>
 
 | Method | Route | Auth | Input |
 |---|---|---|---|
-| POST | `/api/auth/register` | Anonymous | username, email, password |
+| POST | `/api/auth/register` | Anonymous | username, email, password, clientConfirmUrl |
+| POST | `/api/auth/confirm-email` | Anonymous | userId, token |
+| POST | `/api/auth/resend-confirmation-email` | Anonymous | email, clientConfirmUrl |
 | POST | `/api/auth/login` | Anonymous | email, password |
 | POST | `/api/auth/refresh` | Cookie | none |
 | GET | `/api/events` | Anonymous | `page`, `pageSize` |
 | GET | `/api/events/active` | Anonymous | `page`, `pageSize` |
 | GET | `/api/events/my` | Bearer | `page`, `pageSize` |
 | GET | `/api/events/{id}` | Anonymous | route `id` |
-| POST | `/api/events` | Bearer | event JSON |
-| PATCH | `/api/events/{eventId}/organizers` | Bearer | `organizers` |
-| PUT | `/api/events/{eventId}/image` | Bearer | multipart `file` |
-| DELETE | `/api/events/{eventId}/image` | Bearer | none |
-| PATCH | `/api/events/{eventId}` | Bearer | event JSON (all optional) |
-| DELETE | `/api/events/{eventId}` | Bearer | none |
+| POST | `/api/events` | Bearer + verified email | event JSON |
+| PATCH | `/api/events/{eventId}/organizers` | Bearer + verified email | `organizers` |
+| PUT | `/api/events/{eventId}/image` | Bearer + verified email | multipart `file` |
+| DELETE | `/api/events/{eventId}/image` | Bearer + verified email | none |
+| PATCH | `/api/events/{eventId}` | Bearer + verified email | event JSON (all optional) |
+| DELETE | `/api/events/{eventId}` | Bearer + verified email | none |
 | GET | `/api/events/{eventId}/tickets` | Anonymous | `page`, `pageSize` |
 | GET | `/api/tickets/event/{eventId}` | Bearer | `page`, `pageSize` |
-| POST | `/api/tickets` | Bearer | `targetEventId`, `price`, `stock` |
+| POST | `/api/tickets` | Bearer + verified email | `targetEventId`, `price`, `stock` |
 | GET | `/api/tickets/{ticketId}` | Anonymous | route `ticketId` |
-| PATCH | `/api/tickets/{ticketId}` | Bearer | `price?`, `stock?` |
-| DELETE | `/api/tickets/{ticketId}` | Bearer | none |
+| PATCH | `/api/tickets/{ticketId}` | Bearer + verified email | `price?`, `stock?` |
+| DELETE | `/api/tickets/{ticketId}` | Bearer + verified email | none |
 | GET | `/api/orders/my` | Bearer | `page`, `pageSize` |
 | GET | `/api/orders/{orderId}` | Bearer | route `orderId` |
-| POST | `/api/orders` | Bearer | `items` |
-| POST | `/api/orders/{orderId}/pay` | Bearer | none |
-| POST | `/api/orders/{orderId}/cancel` | Bearer | none |
-| POST | `/api/orders/{orderId}/refund` | Bearer | none |
+| POST | `/api/orders` | Bearer + verified email | `items` |
+| POST | `/api/orders/{orderId}/pay` | Bearer + verified email | none |
+| POST | `/api/orders/{orderId}/cancel` | Bearer + verified email | none |
+| POST | `/api/orders/{orderId}/refund` | Bearer + verified email | none |
