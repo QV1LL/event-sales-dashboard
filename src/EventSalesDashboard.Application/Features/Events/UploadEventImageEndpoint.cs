@@ -22,7 +22,7 @@ public static class UploadEventImageEndpoint
 
   public static async Task<IResult> HandleAsync(
       [FromRoute] Guid eventId,
-      IFormFile file,
+      [FromForm] IFormFile file,
       IOptions<S3Options> options,
       ClaimsPrincipal principal,
       EventSalesDashboardContext dbContext,
