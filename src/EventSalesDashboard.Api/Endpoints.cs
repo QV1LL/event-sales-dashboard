@@ -32,7 +32,8 @@ public static class Endpoints
       .AllowAnonymous();
     eventsGroup.MapPost("/", AddEventEndpoint.HandleAsync);
     eventsGroup.MapPatch("/{eventId:guid}/organizers", SetEventOrganizersEndpoint.HandleAsync);
-    eventsGroup.MapPut("/{eventId:guid}/image", UploadEventImageEndpoint.HandleAsync);
+    eventsGroup.MapPut("/{eventId:guid}/image", UploadEventImageEndpoint.HandleAsync)
+      .DisableAntiforgery();
     eventsGroup.MapDelete("/{eventId:guid}/image", DeleteEventImageEndpoint.HandleAsync);
     eventsGroup.MapPatch("/{eventId:guid}", UpdateEventEndpoint.HandleAsync);
   }
