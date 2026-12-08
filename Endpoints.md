@@ -14,7 +14,7 @@
 - JSON property names are camelCase.
 - Errors use [ProblemDetails](https://datatracker.ietf.org/doc/html/rfc7807) (`application/problem+json`).
 - Authenticated endpoints require `Authorization: Bearer <accessToken>`.
-- Mutating Event, Ticket, and Order endpoints also require a verified email (`EmailConfirmed = true`). An otherwise valid token for an unverified account receives `403 Forbidden`.
+- All endpoints that require authentication also require a verified email (`EmailConfirmed = true`). An otherwise valid token for an unverified account receives `403 Forbidden`. Anonymous endpoints remain accessible without a token.
 - A missing or invalid bearer token produces a framework `401` with title `Unauthorized`. The `401` examples in endpoint sections show the handler-level variant (`Invalid user credentials`) returned when the token is valid but its user id claim is unusable.
 - Refresh tokens are stored in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie named `refreshToken`, scoped to `/api/auth`.
 - Soft-deleted entities (`DeletedAt` set) are excluded from all reads. Only `Image` is physically deleted, and only through the explicit image delete/replace endpoints.
@@ -144,9 +144,9 @@ All error responses share this shape. `detail`, `errors`, and `traceId` may be o
 
 ## Auth
 
-### POST `/api/auth/register`
+### POST `/api/auth/signup/start`
 
-Creates a user, issues an access token, sets the refresh-token cookie, and sends a confirmation email.
+Starts the signup flow. No account is created at this step. A one-time signup token is stored and a link is emailed to the supplied address.
 
 **Auth:** anonymous
 
@@ -154,49 +154,31 @@ Creates a user, issues an access token, sets the refresh-token cookie, and sends
 
 ```json
 {
-  "username": "john",
   "email": "john@example.com",
-  "password": "P@ssw0rd!",
-  "clientConfirmUrl": "https://app.example.com/confirm-email"
+  "clientConfirmUrl": "https://app.example.com/finish-signup"
 }
 ```
 
-`clientConfirmUrl` is the frontend confirmation page. The email link is built as `{clientConfirmUrl}?userId={userId}&token={base64UrlToken}`.
+`clientConfirmUrl` must be an absolute `http` or `https` URL. The email link is built as `{clientConfirmUrl}?token={token}`, or with `&token=` if the URL already has a query string. Tokens expire after **1 hour**. Starting signup again for the same email invalidates previous unused tokens.
 
 **Success — 200 OK**
 
 ```json
 {
-  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
-  "message": "Confirmation link was sent to john@example.com"
-}
-```
-
-Also sets `Set-Cookie: refreshToken=...; HttpOnly; Secure; SameSite=Lax; Path=/api/auth`.
-
-The account must confirm its email before it can log in or use mutating Event, Ticket, and Order endpoints.
-
-**Failure — 401 Unauthorized**
-
-```json
-{
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
-  "title": "Invalid credentials or token",
-  "status": 401,
-  "detail": "Passwords must have at least one non alphanumeric character.",
-  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+  "message": "If this email can be registered, a signup link has been sent."
 }
 ```
 
 **Failure — 409 Conflict**
+
+Returned when an account already exists for the email.
 
 ```json
 {
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.9",
   "title": "User already exists",
   "status": 409,
-  "detail": "A user with the provided email or username already exists.",
-  "errors": ["DuplicateEmail"],
+  "detail": "A user with the provided email already exists.",
   "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
 }
 ```
@@ -206,10 +188,134 @@ The account must confirm its email before it can log in or use mutating Event, T
 ```json
 {
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.20",
-  "title": "User validation failed",
+  "title": "Signup validation failed",
   "status": 422,
   "detail": "One or more validation errors occurred.",
-  "errors": ["Email format is invalid."],
+  "errors": ["A valid email is required."],
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+The same `422` is returned with `errors: ["A valid clientConfirmUrl is required."]` for a missing or non-http(s) URL.
+
+**Failure — 500 Internal Server Error**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.6.1",
+  "title": "Signup email delivery failed",
+  "status": 500,
+  "detail": "Please try again later.",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+---
+
+### POST `/api/auth/signup/verify`
+
+Validates a signup link without consuming it, so the frontend can display the finish-signup form. The token remains usable until it expires or is consumed by `signup/complete`.
+
+**Auth:** anonymous
+
+**Input**
+
+```json
+{
+  "token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+}
+```
+
+**Success — 200 OK**
+
+```json
+{
+  "email": "john@example.com",
+  "message": "Signup link is valid."
+}
+```
+
+**Failure — 400 Bad Request**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "Invalid signup link",
+  "status": 400,
+  "detail": "Invalid or expired signup link.",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+Returned for missing, unknown, expired, or already-consumed tokens.
+
+---
+
+### POST `/api/auth/signup/complete`
+
+Creates the account from the email stored in the signup token, marks the email confirmed, consumes the token, issues an access token, and sets the refresh-token cookie.
+
+**Auth:** anonymous
+
+**Input**
+
+```json
+{
+  "token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "username": "john",
+  "password": "P@ssw0rd!"
+}
+```
+
+**Success — 200 OK**
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "message": "Account created successfully."
+}
+```
+
+Also sets `Set-Cookie: refreshToken=...; HttpOnly; Secure; SameSite=Lax; Path=/api/auth`.
+
+**Failure — 400 Bad Request**
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "Invalid signup link",
+  "status": 400,
+  "detail": "Invalid or expired signup link.",
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 409 Conflict**
+
+Returned when the username or email is already taken. The signup token remains valid so the user can retry with a different username.
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.9",
+  "title": "User already exists",
+  "status": 409,
+  "detail": "A user with the provided email or username already exists.",
+  "errors": ["DuplicateUserName"],
+  "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+}
+```
+
+**Failure — 422 Unprocessable Entity**
+
+Returned for invalid username or password. The signup token remains valid so the user can retry.
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.20",
+  "title": "User registration failed",
+  "status": 422,
+  "detail": "One or more validation errors occurred.",
+  "errors": ["Passwords must have at least one non alphanumeric character."],
   "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
 }
 ```
@@ -226,13 +332,11 @@ The account must confirm its email before it can log in or use mutating Event, T
 }
 ```
 
-**Validation:** username and email must be non-empty; email must contain `@`; password must satisfy Identity rules (min 8 chars, unique email). `clientConfirmUrl` is not validated server-side, but it must be a usable frontend URL for the confirmation link to work. The 422 example above is for `User.Create` failures; Identity validation failures return 422 with title `User registration failed`. A concurrent identity update returns 409 with title `Concurrency conflict`.
-
 ---
 
 ### POST `/api/auth/confirm-email`
 
-Confirms a user's email address using the `userId` and `token` query parameters from the confirmation email link.
+Legacy endpoint for accounts created before the `signup/*` flow. Confirms a user's email address using the `userId` and `token` query parameters from the confirmation email link.
 
 **Auth:** anonymous
 
@@ -275,7 +379,7 @@ The same `400` is returned when the user does not exist, the token is missing or
 
 ### POST `/api/auth/resend-confirmation-email`
 
-Sends a new confirmation email if an unconfirmed account exists for the supplied email. The response is intentionally generic to avoid revealing whether the account exists.
+Legacy endpoint for accounts created before the `signup/*` flow. Sends a new confirmation email if an unconfirmed account exists for the supplied email. The response is intentionally generic to avoid revealing whether the account exists.
 
 **Auth:** anonymous
 
@@ -586,7 +690,7 @@ Ordered by `beginAt` ascending, then `id`.
 
 Returns non-deleted events owned by the current user.
 
-**Auth:** Bearer token required
+**Auth:** Bearer token required (verified email required)
 
 **Input:** no body. Query: `page`, `pageSize`.
 
@@ -1210,7 +1314,7 @@ No response body.
 
 Returns non-deleted tickets for an event, most expensive first.
 
-The same handler is also exposed as `GET /api/tickets/event/{eventId}`; that alias requires a Bearer token (see [Tickets](#get-apiticketseventeventid)).
+The same handler is also exposed as `GET /api/tickets/event/{eventId}`; that alias requires a Bearer token and a verified email (see [Tickets](#get-apiticketseventeventid)).
 
 **Auth:** anonymous
 
@@ -1273,9 +1377,9 @@ Ordered by `price` descending, then `id`.
 
 ### GET `/api/tickets/event/{eventId}`
 
-Alias of `GET /api/events/{eventId}/tickets` with the same response, but this route requires authentication.
+Alias of `GET /api/events/{eventId}/tickets` with the same response, but this route requires authentication and a verified email.
 
-**Auth:** Bearer token required
+**Auth:** Bearer token required (verified email required)
 
 **Input:** no body. Path parameter: `eventId` (GUID). Query: `page`, `pageSize`.
 
@@ -1667,7 +1771,7 @@ No response body.
 
 ## Orders
 
-Orders are owned by the authenticated user, and every order route requires a Bearer token. Creating an order reserves stock for each referenced ticket. The order state machine is:
+Orders are owned by the authenticated user, and every order route requires a Bearer token and a verified email. Creating an order reserves stock for each referenced ticket. The order state machine is:
 
 | From | To | Effect |
 |---|---|---|
@@ -1683,7 +1787,7 @@ Pagination follows the same `page` / `pageSize` rules as Events. Malformed query
 
 Returns non-deleted orders for the current user, newest `createdAt` first.
 
-**Auth:** Bearer token required
+**Auth:** Bearer token required (verified email required)
 
 **Input:** no body. Query: `page`, `pageSize`.
 
@@ -1756,7 +1860,7 @@ Ordered by `createdAt` descending, then `id`.
 
 Returns a single non-deleted order owned by the current user, including its items.
 
-**Auth:** Bearer token required (owner of the order)
+**Auth:** Bearer token required (verified email required; owner of the order)
 
 **Input:** no body. Path parameter: `orderId` (GUID).
 
@@ -2215,14 +2319,16 @@ Authorization: Bearer <accessToken>
 
 | Method | Route | Auth | Input |
 |---|---|---|---|
-| POST | `/api/auth/register` | Anonymous | username, email, password, clientConfirmUrl |
+| POST | `/api/auth/signup/start` | Anonymous | email, clientConfirmUrl |
+| POST | `/api/auth/signup/verify` | Anonymous | token |
+| POST | `/api/auth/signup/complete` | Anonymous | token, username, password |
 | POST | `/api/auth/confirm-email` | Anonymous | userId, token |
 | POST | `/api/auth/resend-confirmation-email` | Anonymous | email, clientConfirmUrl |
 | POST | `/api/auth/login` | Anonymous | email, password |
 | POST | `/api/auth/refresh` | Cookie | none |
 | GET | `/api/events` | Anonymous | `page`, `pageSize` |
 | GET | `/api/events/active` | Anonymous | `page`, `pageSize` |
-| GET | `/api/events/my` | Bearer | `page`, `pageSize` |
+| GET | `/api/events/my` | Bearer + verified email | `page`, `pageSize` |
 | GET | `/api/events/{id}` | Anonymous | route `id` |
 | POST | `/api/events` | Bearer + verified email | event JSON |
 | PATCH | `/api/events/{eventId}/organizers` | Bearer + verified email | `organizers` |
@@ -2231,13 +2337,13 @@ Authorization: Bearer <accessToken>
 | PATCH | `/api/events/{eventId}` | Bearer + verified email | event JSON (all optional) |
 | DELETE | `/api/events/{eventId}` | Bearer + verified email | none |
 | GET | `/api/events/{eventId}/tickets` | Anonymous | `page`, `pageSize` |
-| GET | `/api/tickets/event/{eventId}` | Bearer | `page`, `pageSize` |
+| GET | `/api/tickets/event/{eventId}` | Bearer + verified email | `page`, `pageSize` |
 | POST | `/api/tickets` | Bearer + verified email | `targetEventId`, `price`, `stock` |
 | GET | `/api/tickets/{ticketId}` | Anonymous | route `ticketId` |
 | PATCH | `/api/tickets/{ticketId}` | Bearer + verified email | `price?`, `stock?` |
 | DELETE | `/api/tickets/{ticketId}` | Bearer + verified email | none |
-| GET | `/api/orders/my` | Bearer | `page`, `pageSize` |
-| GET | `/api/orders/{orderId}` | Bearer | route `orderId` |
+| GET | `/api/orders/my` | Bearer + verified email | `page`, `pageSize` |
+| GET | `/api/orders/{orderId}` | Bearer + verified email | route `orderId` |
 | POST | `/api/orders` | Bearer + verified email | `items` |
 | POST | `/api/orders/{orderId}/pay` | Bearer + verified email | none |
 | POST | `/api/orders/{orderId}/cancel` | Bearer + verified email | none |

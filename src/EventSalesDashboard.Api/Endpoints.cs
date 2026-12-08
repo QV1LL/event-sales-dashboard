@@ -15,7 +15,11 @@ public static class Endpoints
       .WithTags("Auth")
       .RequireAuthorization();
 
-    authGroup.MapPost("/register", RegisterEndpoint.HandleAsync)
+    authGroup.MapPost("/signup/start", StartSignupEndpoint.HandleAsync)
+      .AllowAnonymous();
+    authGroup.MapPost("/signup/verify", VerifySignupEndpoint.HandleAsync)
+      .AllowAnonymous();
+    authGroup.MapPost("/signup/complete", CompleteSignupEndpoint.HandleAsync)
       .AllowAnonymous();
     authGroup.MapPost("/login", LoginEndpoint.HandleAsync)
       .AllowAnonymous();
@@ -28,7 +32,7 @@ public static class Endpoints
 
     var eventsGroup = app.MapGroup("/api/events")
       .WithTags("Events")
-      .RequireAuthorization();
+      .RequireAuthorization(AuthPolicies.VerifiedEmail);
 
     eventsGroup.MapGet("/", GetAllEventsEndpoint.HandleAsync)
       .AllowAnonymous();
@@ -37,49 +41,36 @@ public static class Endpoints
     eventsGroup.MapGet("/my", GetUserEventsEndpoint.HandleAsync);
     eventsGroup.MapGet("/{id:guid}", GetEventByIdEndpoint.HandleAsync)
       .AllowAnonymous();
-    eventsGroup.MapPost("/", AddEventEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail);
-    eventsGroup.MapPatch("/{eventId:guid}/organizers", SetEventOrganizersEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail);
+    eventsGroup.MapPost("/", AddEventEndpoint.HandleAsync);
+    eventsGroup.MapPatch("/{eventId:guid}/organizers", SetEventOrganizersEndpoint.HandleAsync);
     eventsGroup.MapPut("/{eventId:guid}/image", UploadEventImageEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail)
       .DisableAntiforgery();
-    eventsGroup.MapDelete("/{eventId:guid}/image", DeleteEventImageEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail);
-    eventsGroup.MapDelete("/{eventId:guid}", DeleteEventEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail);
-    eventsGroup.MapPatch("/{eventId:guid}", UpdateEventEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail);
+    eventsGroup.MapDelete("/{eventId:guid}/image", DeleteEventImageEndpoint.HandleAsync);
+    eventsGroup.MapDelete("/{eventId:guid}", DeleteEventEndpoint.HandleAsync);
+    eventsGroup.MapPatch("/{eventId:guid}", UpdateEventEndpoint.HandleAsync);
     eventsGroup.MapGet("/{eventId:guid}/tickets", GetTicketsByEvent.HandleAsync)
       .AllowAnonymous();
 
     var ticketsGroup = app.MapGroup("/api/tickets")
       .WithTags("Tickets")
-      .RequireAuthorization();
-
-    ticketsGroup.MapPost("/", AddTicketEndpoint.HandleAsync)
       .RequireAuthorization(AuthPolicies.VerifiedEmail);
+
+    ticketsGroup.MapPost("/", AddTicketEndpoint.HandleAsync);
     ticketsGroup.MapGet("/{ticketId:guid}", GetTicketByIdEndpoint.HandleAsync)
       .AllowAnonymous();
     ticketsGroup.MapGet("/event/{eventId:guid}", GetTicketsByEvent.HandleAsync);
-    ticketsGroup.MapPatch("/{ticketId:guid}", UpdateTicketEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail);
-    ticketsGroup.MapDelete("/{ticketId:guid}", DeleteTicketEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail);
+    ticketsGroup.MapPatch("/{ticketId:guid}", UpdateTicketEndpoint.HandleAsync);
+    ticketsGroup.MapDelete("/{ticketId:guid}", DeleteTicketEndpoint.HandleAsync);
 
     var ordersGroup = app.MapGroup("/api/orders")
       .WithTags("Orders")
-      .RequireAuthorization();
+      .RequireAuthorization(AuthPolicies.VerifiedEmail);
 
     ordersGroup.MapGet("/my", GetUserOrdersEndpoint.HandleAsync);
     ordersGroup.MapGet("/{orderId:guid}", GetOrderDetailsEndpoint.HandleAsync);
-    ordersGroup.MapPost("/", AddOrderEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail);
-    ordersGroup.MapPost("/{orderId:guid}/pay", PayOrderEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail);
-    ordersGroup.MapPost("/{orderId:guid}/cancel", CancelOrderEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail);
-    ordersGroup.MapPost("/{orderId:guid}/refund", RefundOrderEndpoint.HandleAsync)
-      .RequireAuthorization(AuthPolicies.VerifiedEmail);
+    ordersGroup.MapPost("/", AddOrderEndpoint.HandleAsync);
+    ordersGroup.MapPost("/{orderId:guid}/pay", PayOrderEndpoint.HandleAsync);
+    ordersGroup.MapPost("/{orderId:guid}/cancel", CancelOrderEndpoint.HandleAsync);
+    ordersGroup.MapPost("/{orderId:guid}/refund", RefundOrderEndpoint.HandleAsync);
   }
 }

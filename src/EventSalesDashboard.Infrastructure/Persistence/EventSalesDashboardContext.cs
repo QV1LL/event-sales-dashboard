@@ -17,6 +17,7 @@ public class EventSalesDashboardContext(DbContextOptions<EventSalesDashboardCont
   public DbSet<Ticket> Tickets => Set<Ticket>();
   public DbSet<Event> Events => Set<Event>();
   public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+  public DbSet<SignupToken> SignupTokens => Set<SignupToken>();
 
   protected override void OnModelCreating(ModelBuilder builder)
   {

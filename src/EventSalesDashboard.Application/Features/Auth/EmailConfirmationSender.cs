@@ -20,8 +20,42 @@ internal static class EmailConfirmationSender
 
         var verificationUrl = $"{clientConfirmUrl}?userId={user.Id}&token={encodedToken}";
 
-        await emailSender.SendEmailAsync(
+        await SendLinkAsync(
             user.Email!,
+            verificationUrl,
+            emailSender,
+            cancellationToken);
+    }
+
+    public static async Task SendSignupAsync(
+        string email,
+        Uri clientConfirmUrl,
+        string rawToken,
+        IEmailSender emailSender,
+        CancellationToken cancellationToken)
+    {
+        var builder = new UriBuilder(clientConfirmUrl);
+        var existingQuery = builder.Query.TrimStart('?');
+
+        builder.Query = string.IsNullOrWhiteSpace(existingQuery)
+            ? $"token={rawToken}"
+            : $"{existingQuery}&token={rawToken}";
+
+        await SendLinkAsync(
+            email,
+            builder.Uri.ToString(),
+            emailSender,
+            cancellationToken);
+    }
+
+    private static async Task SendLinkAsync(
+        string email,
+        string verificationUrl,
+        IEmailSender emailSender,
+        CancellationToken cancellationToken)
+    {
+        await emailSender.SendEmailAsync(
+            email,
             "Confirm your email",
             EmailConfirmationTemplate.Render(verificationUrl),
             cancellationToken);
